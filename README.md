@@ -130,7 +130,7 @@ Rekap Harian/Mingguan/Bulanan + CSV, teks galat kamera yang benar
   sekolah (di-embed base64 di index.html, tetap tampil offline), 4 tombol besar
   hijau: Scan Absensi, Rekap Guru, Orang Tua, Kartu & QR. Tiap halaman punya
   tombol "← Beranda". Tidak ada spanduk sholat di beranda.
-- PIN guru **1234** → Scan Absensi dan Rekap Guru; PIN super admin **112233**
+- PIN guru **942026** → Scan Absensi dan Rekap Guru; PIN super admin **112233**
   → KHUSUS Kartu & QR; Orang Tua tanpa PIN. Masing-masing cukup sekali per sesi
   (sessionStorage); gerbang PIN Rekap Guru yang lama memakai sistem yang sama.
 
@@ -153,7 +153,7 @@ Rekap Harian/Mingguan/Bulanan + CSV, teks galat kamera yang benar
   Kartu & QR) hanya ada tombol "← Beranda" di atas. Nav tetap ada di DOM
   karena mesin pindah halaman JS memakai klik tombolnya (goView).
 - Saat isian PIN tampil di beranda, keempat tombol besar disembunyikan
-  (class pin-aktif); tombol Batal mengembalikannya. PIN tetap: guru 1234
+  (class pin-aktif); tombol Batal mengembalikannya. PIN tetap: guru 942026
   (Scan & Rekap), super admin 112233 (Kartu & QR), Orang Tua tanpa PIN.
 - Halaman Orang Tua (koreksi 14 Nov 12.34 WIB, menggantikan hapus kotak): kotak
   keterangan emas TIDAK dihapus — ISINYA DIGANTI menjadi judul "Pantau
