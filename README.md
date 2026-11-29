@@ -44,7 +44,7 @@ commit `072fdf60`) dengan data siswa asli dan penyimpanan permanen.
   (13 Nov 10.28), **Jumat 11.00** (13 Nov 10.29). **Sabtu dan Minggu libur**
   (tidak masuk — dikonfirmasi Mas Budi 13 Nov 19.01 WIB).
 - Mode Pulang hanya bisa di-scan mulai jam pulang hari itu.
-- Aturan dapat diubah di halaman **Kartu & QR** (khusus super admin, PIN 112233) dan
+- Aturan dapat diubah di halaman **Kartu & QR** (khusus super admin, PIN 2627) dan
   tersimpan di Firestore `config/jadwal` + cache lokal, sehingga semua HP guru
   mengikuti aturan yang sama. Perubahan hanya berlaku untuk scan sesudah
   perubahan; status Terlambat/Tepat dicatat bersama tiap scan Datang.
@@ -130,7 +130,7 @@ Rekap Harian/Mingguan/Bulanan + CSV, teks galat kamera yang benar
   sekolah (di-embed base64 di index.html, tetap tampil offline), 4 tombol besar
   hijau: Scan Absensi, Rekap Guru, Orang Tua, Kartu & QR. Tiap halaman punya
   tombol "← Beranda". Tidak ada spanduk sholat di beranda.
-- PIN guru **942026** → Scan Absensi dan Rekap Guru; PIN super admin **112233**
+- PIN guru **942026** → Scan Absensi dan Rekap Guru; PIN super admin **2627**
   → KHUSUS Kartu & QR; Orang Tua tanpa PIN. Masing-masing cukup sekali per sesi
   (sessionStorage); gerbang PIN Rekap Guru yang lama memakai sistem yang sama.
 
@@ -154,7 +154,7 @@ Rekap Harian/Mingguan/Bulanan + CSV, teks galat kamera yang benar
   karena mesin pindah halaman JS memakai klik tombolnya (goView).
 - Saat isian PIN tampil di beranda, keempat tombol besar disembunyikan
   (class pin-aktif); tombol Batal mengembalikannya. PIN tetap: guru 942026
-  (Scan & Rekap), super admin 112233 (Kartu & QR), Orang Tua tanpa PIN.
+  (Scan & Rekap), super admin 2627 (Kartu & QR), Orang Tua tanpa PIN.
 - Halaman Orang Tua (koreksi 14 Nov 12.34 WIB, menggantikan hapus kotak): kotak
   keterangan emas TIDAK dihapus — ISINYA DIGANTI menjadi judul "Pantau
   Kehadiran Anak" + paragraf pengantar di dalam kotak; teks lama di dalam

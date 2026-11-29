@@ -1042,7 +1042,7 @@ function simpanJadwal(){
     if (st) st.textContent = "Jadwal tersimpan di HP ini, belum terkirim (offline) — akan terkirim otomatis saat internet kembali.";
   }
 }
-/* Pengaturan Jadwal tinggal di halaman Kartu & QR (khusus super admin, PIN 112233),
+/* Pengaturan Jadwal tinggal di halaman Kartu & QR (khusus super admin, PIN 2627),
    bukan lagi tab di Rekap Guru. Form dan ID elemennya sama seperti sebelumnya,
    sehingga isiFormPengaturan() dan simpanJadwal() (Firestore config/jadwal) tidak berubah. */
 function buatPengaturanAdmin(){
@@ -1188,10 +1188,10 @@ tick(); setInterval(tick, 1000);
 
 /* ================= NAVIGASI + BERANDA + PIN ================= */
 /* PIN guru 942026 — untuk Scan Absensi dan Rekap Guru.
-   PIN super admin 112233 — KHUSUS Kartu & QR (sama seperti PIN master aplikasi Tryout).
+   PIN super admin 2627 — KHUSUS Kartu & QR.
    Orang Tua tanpa PIN. Masing-masing PIN cukup dimasukkan sekali per sesi. */
 var PIN_GURU = "942026";
-var SUPERADMIN_PIN = "112233";
+var SUPERADMIN_PIN = "2627";
 var SESI = {guru:false, admin:false};
 try {
   SESI.guru = sessionStorage.getItem("absensiSesiGuru") === "1";
