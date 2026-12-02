@@ -116,6 +116,10 @@
   .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-bottom:14px}
   .toolbar label{font-size:.82rem;font-weight:700;color:var(--ink2);display:flex;flex-direction:column;gap:4px}
   .toolbar select,.toolbar input{border:1.5px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--surface);color:var(--ink)}
+  /* ---------- Kelola Siswa (menu super admin) ---------- */
+  .kelola-baris{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--line)}
+  .kelola-baris:last-child{border-bottom:0}
+  .kelola-baris .btn{flex:0 0 auto;padding:6px 12px}
   .subtabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
   .subtabs button{border:1.5px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:8px 18px;font-weight:700;cursor:pointer}
   .subtabs button[aria-selected="true"]{background:var(--brand);color:#fff;border-color:var(--brand)}
@@ -518,9 +522,9 @@
   <section class="view" id="view-kartu">
     <button type="button" class="btn ghost small no-print" style="margin:14px 0 4px" data-ke-beranda>&larr; Beranda</button>
     <h2>Kartu Siswa &amp; Kode QR — Unduh &amp; Cetak di Sini</h2>
-    <p class="lead">Di sinilah kartu per siswa berada: <b>402 kartu siswa</b>, satu kartu untuk tiap siswa. QR pada kartu berisi kode yang sama dengan Kartu Siswa yang sudah dicetak (format NIS-NAMA), sehingga kartu yang dicetak dari sini dapat dipindai seperti kartu aslinya. QR yang sama dipakai untuk keempat absensi: datang di gerbang, sholat dhuhur di masjid, scan berhalangan oleh guru piket, dan pulang di gerbang — yang membedakan catatannya adalah mode yang dipilih petugas saat memindai, bukan QR-nya.</p>
+    <p class="lead">Di sinilah kartu per siswa berada: <b id="jmlKartuLead">402 kartu siswa</b>, satu kartu untuk tiap siswa. QR pada kartu berisi kode yang sama dengan Kartu Siswa yang sudah dicetak (format NIS-NAMA), sehingga kartu yang dicetak dari sini dapat dipindai seperti kartu aslinya. QR yang sama dipakai untuk keempat absensi: datang di gerbang, sholat dhuhur di masjid, scan berhalangan oleh guru piket, dan pulang di gerbang — yang membedakan catatannya adalah mode yang dipilih petugas saat memindai, bukan QR-nya.</p>
     <p class="lead">Pengaturan jadwal aplikasi (jam masuk, batas terlambat, jam pulang per hari) ada di bagian bawah halaman ini — hanya super admin yang dapat mengubahnya.</p>
-    <div class="note no-print"><b>Cara mencoba scan dari HP lain:</b> (1) ketuk <b>⬇ Unduh Kartu Ini (PDF)</b> pada satu kartu di bawah — berkas PDF A4 berisi satu kartu tersimpan di HP dan bisa dibuka di perangkat lain atau dikirim ke HP kedua; atau ketuk <b>⬇ Unduh Semua (PDF)</b> untuk satu berkas PDF berisi kartu-kartu sesuai filter kelas di atas (8 kartu per halaman A4 — tinggal cetak lalu gunting); tanpa memilih kelas, yang diunduh semua 402 kartu. atau cetak lewat menu <b>Cetak</b> pada peramban/HP — halaman ini sudah diatur agar yang tercetak hanya kartu-kartunya, 2 kartu per baris. (2) Buka halaman <b>Scan Absensi</b>, pilih mode, ketuk <b>Nyalakan Kamera</b>, lalu arahkan kamera ke QR pada kartu yang tercetak / tampil di perangkat lain.</div>
+    <div class="note no-print"><b>Cara mencoba scan dari HP lain:</b> (1) ketuk <b>⬇ Unduh Kartu Ini (PDF)</b> pada satu kartu di bawah — berkas PDF A4 berisi satu kartu tersimpan di HP dan bisa dibuka di perangkat lain atau dikirim ke HP kedua; atau ketuk <b>⬇ Unduh Semua (PDF)</b> untuk satu berkas PDF berisi kartu-kartu sesuai filter kelas di atas (8 kartu per halaman A4 — tinggal cetak lalu gunting); tanpa memilih kelas, yang diunduh semua <span id="jmlKartuNote">402</span> kartu. atau cetak lewat menu <b>Cetak</b> pada peramban/HP — halaman ini sudah diatur agar yang tercetak hanya kartu-kartunya, 2 kartu per baris. (2) Buka halaman <b>Scan Absensi</b>, pilih mode, ketuk <b>Nyalakan Kamera</b>, lalu arahkan kamera ke QR pada kartu yang tercetak / tampil di perangkat lain.</div>
     <div class="toolbar no-print">
       <button type="button" class="btn gold" id="dlAllCardsBtn">⬇ Unduh Semua (PDF)</button>
     </div>
@@ -532,7 +536,35 @@
 <script>
 "use strict";
 /* ================= DATA SISWA ================= */
-var STUDENTS = (window.ROSTER || []).slice(); /* daftar siswa asli, dimuat dari roster.js */
+var ROSTER_ASLI = (window.ROSTER || []).slice(); /* daftar siswa asli, dimuat dari roster.js — TIDAK diubah oleh Kelola Siswa */
+/* ---------- Kelola Siswa (menu super admin, Kartu & QR) ----------
+   Daftar efektif = ROSTER_ASLI dikurangi SISWA_NONAKTIF, ditambah SISWA_TAMBAHAN.
+   Perubahan disimpan di Firestore config/siswa (lihat muatSiswa/simpanSiswa) + cache
+   lokal, sehingga berlaku di semua HP guru dan tetap jalan saat offline.
+   STUDENTS selalu berisi daftar efektif; semua tampilan (Scan, Rekap, Orang Tua,
+   Kartu & QR) memakai STUDENTS sehingga otomatis mengikuti perubahan ini. */
+var SISWA_NONAKTIF = []; /* array NIS (string) siswa yang keluar */
+var SISWA_TAMBAHAN = []; /* array {nis, nama, kelas, qr} siswa pindahan */
+function buatQrSiswa(nis, nama){
+  return String(nis) + "-" + String(nama || "").trim().toUpperCase().replace(/\s+/g, "+");
+}
+function hitungDaftarEfektif(){
+  var non = {};
+  SISWA_NONAKTIF.forEach(function(n){ non[String(n)] = true; });
+  var daftar = ROSTER_ASLI.filter(function(s){ return !non[String(s.nis)]; });
+  SISWA_TAMBAHAN.forEach(function(t){
+    if (t && t.nis && !non[String(t.nis)]) daftar.push({nis:String(t.nis), nama:String(t.nama).toUpperCase(), kelas:String(t.kelas), qr:t.qr || buatQrSiswa(t.nis, t.nama)});
+  });
+  return daftar;
+}
+function siswaMentahByNis(nis){
+  nis = String(nis);
+  for (var i=0;i<ROSTER_ASLI.length;i++) if (String(ROSTER_ASLI[i].nis) === nis) return ROSTER_ASLI[i];
+  for (var j=0;j<SISWA_TAMBAHAN.length;j++) if (String(SISWA_TAMBAHAN[j].nis) === nis) return SISWA_TAMBAHAN[j];
+  return null;
+}
+function apakahNonaktif(nis){ return SISWA_NONAKTIF.indexOf(String(nis)) !== -1; }
+var STUDENTS = hitungDaftarEfektif(); /* daftar efektif (lihat hitungDaftarEfektif) */
 /* ============ ATURAN JADWAL — dapat diubah di halaman Kartu & QR oleh super admin (tersimpan di Firestore config/jadwal) ============
    Jam masuk 07.00 — RESMI (dikonfirmasi Mas Budi).
    Batas terlambat: scan Datang lewat 07.00 = Terlambat — RESMI (dikonfirmasi Mas Budi 13 Nov 10.31 WIB).
@@ -1042,6 +1074,128 @@ function simpanJadwal(){
     if (st) st.textContent = "Jadwal tersimpan di HP ini, belum terkirim (offline) — akan terkirim otomatis saat internet kembali.";
   }
 }
+/* ---------- Kelola Siswa (Firestore config/siswa + cache lokal) ---------- */
+function gabungSiswa(d){
+  var out = {nonaktif:[], tambahan:[]};
+  if (!d) return out;
+  if (Array.isArray(d.nonaktif)) out.nonaktif = d.nonaktif.map(function(n){ return String(n); });
+  if (Array.isArray(d.tambahan)) out.tambahan = d.tambahan.filter(function(t){ return t && t.nis && t.nama && t.kelas; }).map(function(t){
+    return {nis:String(t.nis), nama:String(t.nama).toUpperCase(), kelas:String(t.kelas), qr:t.qr || buatQrSiswa(t.nis, t.nama)};
+  });
+  return out;
+}
+function simpanCacheSiswa(){
+  try { localStorage.setItem("siswa-cache", JSON.stringify({nonaktif:SISWA_NONAKTIF, tambahan:SISWA_TAMBAHAN})); } catch(e){}
+  idbSimpan("meta", {kunci:"siswa", nilai: JSON.stringify({nonaktif:SISWA_NONAKTIF, tambahan:SISWA_TAMBAHAN})});
+}
+function terapkanSiswa(){
+  STUDENTS = hitungDaftarEfektif();
+  simpanCacheSiswa();
+  if (typeof ortuNisAktif !== "undefined" && ortuNisAktif && apakahNonaktif(ortuNisAktif)){
+    ortuNisAktif = null;
+    var oh = document.getElementById("ortuHasil");
+    if (oh) oh.classList.add("hidden");
+  }
+  perbaruiSemuaTampilan();
+  if (typeof renderKartu === "function") renderKartu();
+  renderKelolaSiswa();
+}
+function muatSiswa(){
+  try {
+    var c = localStorage.getItem("siswa-cache");
+    if (c){ var g0 = gabungSiswa(JSON.parse(c)); SISWA_NONAKTIF = g0.nonaktif; SISWA_TAMBAHAN = g0.tambahan; STUDENTS = hitungDaftarEfektif(); }
+  } catch(e){}
+  if (!FB_DB || !navigator.onLine) return;
+  FB_DB.collection("config").doc("siswa").get().then(function(doc){
+    if (doc.exists){ var g = gabungSiswa(doc.data()); SISWA_NONAKTIF = g.nonaktif; SISWA_TAMBAHAN = g.tambahan; terapkanSiswa(); }
+  }).catch(function(){});
+  try {
+    FB_DB.collection("config").doc("siswa").onSnapshot(function(doc){
+      if (!doc.exists) return;
+      var g = gabungSiswa(doc.data());
+      if (JSON.stringify(g) !== JSON.stringify({nonaktif:SISWA_NONAKTIF, tambahan:SISWA_TAMBAHAN})){
+        SISWA_NONAKTIF = g.nonaktif; SISWA_TAMBAHAN = g.tambahan; terapkanSiswa();
+      }
+    });
+  } catch(e){}
+}
+function antreSiswa(baru){
+  idbSimpan("meta", {kunci:"siswaTertunda", nilai: JSON.stringify(baru)});
+}
+function kirimSiswaTertunda(){
+  if (!FB_DB || !navigator.onLine) return;
+  idbAmbil("meta", "siswaTertunda").then(function(j){
+    if (!j || !j.nilai) return;
+    var baru;
+    try { baru = JSON.parse(j.nilai); } catch(e){ return; }
+    FB_DB.collection("config").doc("siswa").set(baru, {merge:true}).then(function(){
+      idbHapus("meta", "siswaTertunda");
+      var st = document.getElementById("kelolaStatus");
+      if (st) st.textContent = "✓ Perubahan Kelola Siswa yang tadi tertunda sudah terkirim ke semua HP guru.";
+    }).catch(function(){});
+  });
+}
+function simpanSiswa(){
+  var baru = {nonaktif: SISWA_NONAKTIF.slice(), tambahan: SISWA_TAMBAHAN.slice()};
+  simpanCacheSiswa();
+  var st = document.getElementById("kelolaStatus");
+  if (FB_DB && navigator.onLine){
+    FB_DB.collection("config").doc("siswa").set(baru, {merge:true}).then(function(){
+      if (st) st.textContent = "✓ Tersimpan dan tersinkron ke semua HP guru. Berlaku untuk scan sesudah perubahan ini.";
+    }).catch(function(){
+      antreSiswa(baru);
+      if (st) st.textContent = "Tersimpan di HP ini, belum terkirim (offline) — akan terkirim otomatis saat internet kembali.";
+    });
+  } else {
+    antreSiswa(baru);
+    if (st) st.textContent = "Tersimpan di HP ini, belum terkirim (offline) — akan terkirim otomatis saat internet kembali.";
+  }
+}
+/* Validasi tambah siswa pindahan — mengembalikan pesan galat, atau "" bila lolos. */
+function validasiTambahSiswa(nis, nama, kelas){
+  nis = String(nis || "").replace(/\D/g, "");
+  nama = String(nama || "").trim().toUpperCase();
+  if (!nis) return "NIS wajib diisi (angka).";
+  if (!nama) return "Nama wajib diisi.";
+  if (!kelas) return "Kelas wajib dipilih.";
+  if (siswaMentahByNis(nis)) return "NIS " + nis + " sudah ada di daftar siswa.";
+  return "";
+}
+function nonaktifkanSiswa(nis){
+  nis = String(nis);
+  if (SISWA_NONAKTIF.indexOf(nis) === -1) SISWA_NONAKTIF.push(nis);
+  simpanSiswa();
+  terapkanSiswa();
+}
+function aktifkanLagiSiswa(nis){
+  nis = String(nis);
+  SISWA_NONAKTIF = SISWA_NONAKTIF.filter(function(n){ return String(n) !== nis; });
+  simpanSiswa();
+  terapkanSiswa();
+}
+function tambahSiswaPindahan(){
+  var baca = function(id){ var el = document.getElementById(id); return el ? el.value : ""; };
+  var nis = String(baca("tambahNis")).replace(/\D/g, "");
+  var nama = String(baca("tambahNama")).trim().toUpperCase();
+  var kelas = baca("tambahKelas");
+  var err = document.getElementById("tambahErr");
+  var galat = validasiTambahSiswa(nis, nama, kelas);
+  if (galat){ if (err) err.textContent = galat; return; }
+  SISWA_TAMBAHAN.push({nis: nis, nama: nama, kelas: kelas, qr: buatQrSiswa(nis, nama)});
+  simpanSiswa();
+  terapkanSiswa();
+  var elNis = document.getElementById("tambahNis"), elNama = document.getElementById("tambahNama");
+  if (elNis) elNis.value = "";
+  if (elNama) elNama.value = "";
+  if (err) err.textContent = "✓ " + nama + " (" + kelas + ", NIS " + nis + ") ditambahkan. Kartunya bisa diunduh di daftar kartu di atas.";
+}
+function hapusTambahan(nis){
+  nis = String(nis);
+  SISWA_TAMBAHAN = SISWA_TAMBAHAN.filter(function(t){ return String(t.nis) !== nis; });
+  SISWA_NONAKTIF = SISWA_NONAKTIF.filter(function(n){ return String(n) !== nis; });
+  simpanSiswa();
+  terapkanSiswa();
+}
 /* Pengaturan Jadwal tinggal di halaman Kartu & QR (khusus super admin, PIN 2627),
    bukan lagi tab di Rekap Guru. Form dan ID elemennya sama seperti sebelumnya,
    sehingga isiFormPengaturan() dan simpanJadwal() (Firestore config/jadwal) tidak berubah. */
@@ -1076,6 +1230,108 @@ function buatPengaturanAdmin(){
   isiFormPengaturan();
 }
 
+/* Kelola Siswa tinggal di halaman Kartu & QR (khusus super admin, PIN 2627),
+   di bawah Pengaturan Jadwal. Daftar siswa yang keluar/masuk tersimpan di
+   Firestore config/siswa + cache lokal — semua HP guru mengikuti perubahan
+   yang sama, seperti Pengaturan Jadwal. */
+var kelolaCari = ""; /* kata kunci pencari di daftar siswa aktif */
+function renderKelolaSiswa(){
+  var daftarEl = document.getElementById("kelolaDaftarAktif");
+  if (!daftarEl) return;
+  var q = (kelolaCari || "").toLowerCase();
+  var aktif = STUDENTS.filter(function(s){ return cocokSiswa(s, q); });
+  var BATAS = 40; /* daftar panjang (402 siswa); batasi agar ringan di HP */
+  var tampil = aktif.slice(0, BATAS);
+  var html = "";
+  tampil.forEach(function(s){
+    html += '<div class="kelola-baris"><span>' + escHtml(s.nama) + ' · ' + escHtml(s.kelas) + ' · NIS ' + escHtml(s.nis) + '</span>' +
+      '<button type="button" class="btn" data-nonaktif="' + escHtml(s.nis) + '">Nonaktifkan</button></div>';
+  });
+  if (!tampil.length) html = '<p class="lead">Tidak ada siswa yang cocok.</p>';
+  else if (aktif.length > BATAS) html += '<p class="lead">Menampilkan ' + BATAS + ' dari ' + aktif.length + ' siswa — ketik nama atau NIS untuk mencari.</p>';
+  daftarEl.innerHTML = html;
+  var nonEl = document.getElementById("kelolaDaftarNonaktif");
+  if (nonEl){
+    var non = SISWA_NONAKTIF.map(function(n){ return siswaMentahByNis(n); }).filter(function(s){ return !!s; });
+    var h2 = "";
+    non.forEach(function(s){
+      h2 += '<div class="kelola-baris"><span>' + escHtml(s.nama) + ' · ' + escHtml(s.kelas) + ' · NIS ' + escHtml(s.nis) + '</span>' +
+        '<button type="button" class="btn gold" data-aktifkan="' + escHtml(s.nis) + '">Aktifkan lagi</button></div>';
+    });
+    nonEl.innerHTML = non.length ? h2 : '<p class="lead">Belum ada siswa yang dinonaktifkan.</p>';
+  }
+  var tamEl = document.getElementById("kelolaDaftarTambahan");
+  if (tamEl){
+    var h3 = "";
+    SISWA_TAMBAHAN.forEach(function(s){
+      h3 += '<div class="kelola-baris"><span>' + escHtml(s.nama) + ' · ' + escHtml(s.kelas) + ' · NIS ' + escHtml(s.nis) + '</span>' +
+        '<button type="button" class="btn" data-hapus-tambahan="' + escHtml(s.nis) + '">Hapus</button></div>';
+    });
+    tamEl.innerHTML = SISWA_TAMBAHAN.length ? h3 : '<p class="lead">Belum ada siswa pindahan yang ditambahkan.</p>';
+  }
+  var jml = document.getElementById("kelolaJumlah");
+  if (jml) jml.textContent = STUDENTS.length + " siswa aktif · " + SISWA_NONAKTIF.length + " nonaktif · " + SISWA_TAMBAHAN.length + " pindahan";
+}
+function buatKelolaSiswa(){
+  if (document.getElementById("kelola-siswa")) return;
+  var kartu = document.getElementById("view-kartu");
+  if (!kartu) return;
+  var div = document.createElement("div");
+  div.id = "kelola-siswa";
+  var opsiKelas = KELAS_LIST.map(function(k){ return '<option value="' + k + '">' + k + '</option>'; }).join("");
+  div.innerHTML =
+    '<div class="card" style="margin-bottom:18px">' +
+    '<h3 style="margin-top:0">🧑‍🎓 Kelola Siswa</h3>' +
+    '<p class="lead">Siswa yang keluar bisa <b>dinonaktifkan</b> — namanya hilang dari Scan, Rekap, Orang Tua, dan Kartu &amp; QR, dan kartunya tidak bisa dipindai lagi. Siswa pindahan bisa <b>ditambahkan</b> — kartunya langsung bisa diunduh di daftar kartu di atas. Perubahan tersimpan di server (Firestore config/siswa) sehingga berlaku untuk <b>semua HP guru</b>; bila offline, dipakai yang terakhir tersimpan di HP ini. Halaman ini khusus <b>super admin</b>.</p>' +
+    '<p class="cam-status" id="kelolaJumlah" role="status"></p>' +
+    '<h4 style="margin-bottom:6px">Siswa Aktif — Nonaktifkan</h4>' +
+    '<input id="kelolaCari" placeholder="Ketik NAMA atau NIS" aria-label="Cari siswa aktif" style="width:100%;max-width:320px" />' +
+    '<div id="kelolaDaftarAktif" style="margin-top:8px"></div>' +
+    '<h4 style="margin-top:16px;margin-bottom:6px">Tambah Siswa Pindahan</h4>' +
+    '<div class="toolbar">' +
+    '<label>NIS <input id="tambahNis" inputmode="numeric" autocomplete="off" placeholder="cth 4701"></label>' +
+    '<label>Nama <input id="tambahNama" autocomplete="off" placeholder="Nama lengkap"></label>' +
+    '<label>Kelas <select id="tambahKelas">' + opsiKelas + '</select></label>' +
+    '</div>' +
+    '<button class="btn gold" id="tambahSiswaBtn" type="button">Tambah Siswa</button>' +
+    '<p class="err" id="tambahErr" role="status"></p>' +
+    '<h4 style="margin-top:16px;margin-bottom:6px">Siswa Nonaktif</h4>' +
+    '<div id="kelolaDaftarNonaktif"></div>' +
+    '<h4 style="margin-top:16px;margin-bottom:6px">Siswa Pindahan (Ditambahkan)</h4>' +
+    '<div id="kelolaDaftarTambahan"></div>' +
+    '<p class="cam-status" id="kelolaStatus" role="status"></p>' +
+    '</div>';
+  kartu.appendChild(div);
+  document.getElementById("kelolaCari").addEventListener("input", function(){
+    kelolaCari = this.value.trim();
+    renderKelolaSiswa();
+  });
+  document.getElementById("tambahNama").addEventListener("input", function(){
+    this.value = this.value.toUpperCase();
+  });
+  document.getElementById("tambahSiswaBtn").addEventListener("click", tambahSiswaPindahan);
+  document.getElementById("kelolaDaftarAktif").addEventListener("click", function(e){
+    var b = e.target.closest ? e.target.closest("[data-nonaktif]") : null;
+    if (!b) return;
+    var s = siswaMentahByNis(b.getAttribute("data-nonaktif"));
+    if (s && !confirm("Nonaktifkan " + s.nama + " (" + s.kelas + ", NIS " + s.nis + ")?\nSiswa tidak akan muncul lagi di Scan, Rekap, Orang Tua, dan Kartu & QR. Kartunya tidak bisa dipindai lagi. Bisa diaktifkan lagi nanti.")) return;
+    nonaktifkanSiswa(b.getAttribute("data-nonaktif"));
+  });
+  document.getElementById("kelolaDaftarNonaktif").addEventListener("click", function(e){
+    var b = e.target.closest ? e.target.closest("[data-aktifkan]") : null;
+    if (!b) return;
+    aktifkanLagiSiswa(b.getAttribute("data-aktifkan"));
+  });
+  document.getElementById("kelolaDaftarTambahan").addEventListener("click", function(e){
+    var b = e.target.closest ? e.target.closest("[data-hapus-tambahan]") : null;
+    if (!b) return;
+    var s = siswaMentahByNis(b.getAttribute("data-hapus-tambahan"));
+    if (s && !confirm("Hapus " + s.nama + " (" + s.kelas + ", NIS " + s.nis + ") dari daftar siswa pindahan?")) return;
+    hapusTambahan(b.getAttribute("data-hapus-tambahan"));
+  });
+  renderKelolaSiswa();
+}
+
 /* ---------- Lencana status sinkronisasi (teks, bukan hanya warna) ---------- */
 (function(){
   var p1 = document.createElement("p");
@@ -1091,6 +1347,7 @@ function buatPengaturanAdmin(){
     h2g.parentNode.insertBefore(p2, h2g.nextSibling);
   }
   buatPengaturanAdmin();
+  buatKelolaSiswa();
 })();
 
 /* ---------- Pilihan bulan dinamis (bulan berjalan + 2 bulan sebelumnya) ---------- */
@@ -1462,6 +1719,11 @@ function flash(kind, teks){
 }
 async function doScan(nisRaw){
   var nis = String(nisRaw).replace(/\D/g,"");
+  if (apakahNonaktif(nis)){
+    var sn0 = siswaMentahByNis(nis);
+    flash("bad", "Scan ditolak: " + (sn0 ? sn0.nama + " (" + sn0.kelas + ", NIS " + nis + ")" : "NIS " + nis) + " sudah tidak aktif (keluar).");
+    return;
+  }
   var s = studentByNis(nis);
   if (!s){ flash("bad", "NIS "+(nisRaw||"—")+" tidak ditemukan pada daftar siswa."); return; }
   var k = keyOf(new Date());
@@ -1683,6 +1945,11 @@ document.getElementById("manualNis").addEventListener("input", function(){
 function scanManual(){
   var v = document.getElementById("manualNis").value.trim();
   if (!v){ flash("bad", "Ketik NIS atau nama siswa dulu."); return; }
+  if (/^\d+$/.test(v) && apakahNonaktif(v)){
+    var snm = siswaMentahByNis(v);
+    flash("bad", "Scan ditolak: " + (snm ? snm.nama + " (" + snm.kelas + ", NIS " + v + ")" : "NIS " + v) + " sudah tidak aktif (keluar).");
+    return;
+  }
   if (/^\d+$/.test(v) && studentByNis(v)){ doScan(v); return; }
   var q = v.toLowerCase();
   var cocok = STUDENTS.filter(function(s){ return cocokSiswa(s, q); });
@@ -2268,6 +2535,10 @@ var cariKartuQ = ""; /* kata kunci pencari kartu siswa (14 Nov 17.31 WIB) */
 function renderKartu(){
   var grid = document.getElementById("cardGrid");
   grid.innerHTML = "";
+  var jl = document.getElementById("jmlKartuLead");
+  if (jl) jl.textContent = STUDENTS.length + " kartu siswa";
+  var jn = document.getElementById("jmlKartuNote");
+  if (jn) jn.textContent = String(STUDENTS.length);
   var kelas = kelasKartuSel ? kelasKartuSel.value : "";
   var q = (cariKartuQ || "").toLowerCase();
   /* Bila kotak pencari diisi, pencarian mencakup semua kelas (bukan hanya kelas
@@ -2557,7 +2828,12 @@ function hasilPindai(teksMentah){
   var nis = cocok ? cocok[0] : String(teksMentah).replace(/\D/g,"");
   var s = studentByNis(nis);
   if (!s){
-    camStatus("QR terbaca (isi: "+teksMentah+"), tetapi NIS "+(nis || "—")+" tidak ada pada daftar siswa. Tidak ada yang dicatat.", true);
+    if (apakahNonaktif(nis)){
+      var snc = siswaMentahByNis(nis);
+      camStatus("QR terbaca ("+(snc ? snc.nama+" · "+snc.kelas+" · " : "")+"NIS "+nis+"), tetapi siswa sudah tidak aktif (keluar). Tidak ada yang dicatat.", true);
+    } else {
+      camStatus("QR terbaca (isi: "+teksMentah+"), tetapi NIS "+(nis || "—")+" tidak ada pada daftar siswa. Tidak ada yang dicatat.", true);
+    }
     return;
   }
   bunyiScan();
@@ -2650,13 +2926,15 @@ muatDariIDB().then(function(){
   isiPilihanBulan();
   renderScan();
   muatJadwal();
+  muatSiswa();
   pasangListenerBulan();
   kirimAntrean();
   kirimJadwalTertunda();
+  kirimSiswaTertunda();
   perbaruiBadgeSinkron();
   if ("serviceWorker" in navigator){ navigator.serviceWorker.register("./sw.js").catch(function(){}); }
 });
-window.addEventListener("online", function(){ muatJadwal(); pasangListenerBulan(); kirimAntrean(); kirimJadwalTertunda(); perbaruiBadgeSinkron(); });
+window.addEventListener("online", function(){ muatJadwal(); muatSiswa(); pasangListenerBulan(); kirimAntrean(); kirimJadwalTertunda(); kirimSiswaTertunda(); perbaruiBadgeSinkron(); });
 window.addEventListener("offline", function(){ perbaruiBadgeSinkron(); });
 </script>
 </body>

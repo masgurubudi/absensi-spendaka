@@ -1,0 +1,32 @@
+ATURAN FIRESTORE — Kelola Siswa (Absensi Siswa QR)
+========================================================
+CARA MEMASANG (dilakukan Mas Budi di Firebase Console, seperti aturan absensi):
+1. Buka console.firebase.google.com → proyek database-mpi-spendaka
+2. Build → Firestore Database → tab Rules
+3. Tambahkan blok `match` di bawah ini DI DALAM kurung
+   `match /databases/{database}/documents { ... }`, di samping blok yang
+   sudah ada (absensi_siswa_qr, config/jadwal, dan koleksi lain).
+   JANGAN hapus aturan yang sudah ada.
+4. Ketuk Publish.
+
+CATATAN:
+- Blok ini mengizinkan HP guru mana pun membaca dan menulis daftar siswa
+  yang keluar/pindahan (dokumen config/siswa) — sama seperti config/jadwal.
+- Yang boleh ditulis hanya medan yang dikenal, dengan tipe yang benar
+  (nonaktif = daftar NIS, tambahan = daftar data siswa pindahan).
+- Hapus dokumen TIDAK diizinkan.
+- SEBELUM aturan ini diterbitkan, Kelola Siswa tetap jalan penuh secara lokal
+  (perubahan tersimpan di HP ini), tetapi belum tersinkron ke HP guru lain;
+  begitu aturan aktif dan HP kembali online, perubahan yang tertunda
+  terkirim otomatis.
+
+--- SALIN DARI SINI (satu blok match) ---
+
+    match /config/siswa {
+      allow read: if true;
+      allow create, update: if (!('nonaktif' in request.resource.data) || request.resource.data.nonaktif is list)
+        && (!('tambahan' in request.resource.data) || request.resource.data.tambahan is list);
+      allow delete: if false;
+    }
+
+--- SAMPAI SINI ---
