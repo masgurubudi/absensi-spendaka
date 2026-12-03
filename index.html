@@ -1103,7 +1103,7 @@ function terapkanSiswa(){
 function muatSiswa(){
   try {
     var c = localStorage.getItem("siswa-cache");
-    if (c){ var g0 = gabungSiswa(JSON.parse(c)); SISWA_NONAKTIF = g0.nonaktif; SISWA_TAMBAHAN = g0.tambahan; STUDENTS = hitungDaftarEfektif(); }
+    if (c){ var g0 = gabungSiswa(JSON.parse(c)); SISWA_NONAKTIF = g0.nonaktif; SISWA_TAMBAHAN = g0.tambahan; terapkanSiswa(); }
   } catch(e){}
   if (!FB_DB || !navigator.onLine) return;
   FB_DB.collection("config").doc("siswa").get().then(function(doc){
