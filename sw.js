@@ -1,15 +1,13 @@
-/* Service worker — Absensi Siswa QR (versi sebenarnya).
+/* Service worker — Absensi Siswa QR (varian Orang Tua).
    Menyimpan app shell di HP sehingga halaman bisa dibuka tanpa internet setelah
    sekali dimuat dengan internet. Hanya file aplikasi sendiri yang di-cache;
    lalu lintas Firestore (firestore.googleapis.com) TIDAK PERNAH di-cache dan
    selalu lewat jaringan, supaya data absensi tidak basi. */
-var CACHE = "absensi-qr-real-v1";
+var CACHE = "absensi-qr-ortu-v1";
 var APP_SHELL = [
   "./",
   "./index.html",
   "./roster.js",
-  "./jsQR.min.js",
-  "./qrcode.min.js",
   "./firebase-app-compat.js",
   "./firebase-firestore-compat.js",
   "./manifest.webmanifest",
