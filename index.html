@@ -538,7 +538,22 @@ function pasangListenerBulan(){
       .onSnapshot(function(snap){
         var berubah = false;
         snap.docChanges().forEach(function(ch){
-          if (ch.type === "removed") return;
+          if (ch.type === "removed"){
+            /* Dokumen dihapus penuh di varian guru (menu Hapus):
+               hapus juga catatan lokalnya. Varian ini
+               tidak pernah menulis, jadi tidak ada perubahan tertunda
+               yang perlu dilindungi. */
+            var p = ch.doc.id.split("_");
+            if (p.length === 2){
+              var dk = p[0], ns = p[1];
+              if (records[dk] && records[dk][ns]){
+                delete records[dk][ns];
+                hapusCatatanLokal(dk, ns);
+                berubah = true;
+              }
+            }
+            return;
+          }
           if (terapkanDocRemote(ch.doc.id, ch.doc.data())) berubah = true;
         });
         if (berubah) perbaruiSemuaTampilan();
@@ -557,7 +572,22 @@ function ambilRentang(awal, akhir){
     .where("tanggal", ">=", awal).where("tanggal", "<=", akhir).get()
     .then(function(snap){
       var berubah = false;
-      snap.forEach(function(doc){ if (terapkanDocRemote(doc.id, doc.data())) berubah = true; });
+      var ada = {};
+      snap.forEach(function(doc){ ada[doc.id] = true; if (terapkanDocRemote(doc.id, doc.data())) berubah = true; });
+      /* Dokumen yang sudah tidak ada di server (mis. dihapus penuh
+         di varian guru) ikut dihapus lokal — kecuali
+         siswanya tidak dikenal. Varian ini tidak pernah menulis, jadi
+         tidak ada perubahan tertunda yang perlu dilindungi. */
+      Object.keys(records).forEach(function(dk){
+        if (dk < awal || dk > akhir) return;
+        Object.keys(records[dk] || {}).forEach(function(nis){
+          var docId = dk + "_" + nis;
+          if (ada[docId] || !studentByNis(nis)) return;
+          delete records[dk][nis];
+          hapusCatatanLokal(dk, nis);
+          berubah = true;
+        });
+      });
       if (berubah) perbaruiSemuaTampilan();
     }).catch(function(){});
 }
@@ -1045,7 +1075,10 @@ muatDariIDB().then(function(){
   muatJadwal();
   muatSiswa();
   pasangListenerBulan();
-  if ("serviceWorker" in navigator){ navigator.serviceWorker.register("./sw.js").catch(function(){}); }
+  /* (5 Des) TIDAK ada registrasi service worker: varian Orang Tua hanya
+     online — setiap buka halaman selalu mengambil versi terbaru dari
+     server. HP yang masih punya service worker lama dibersihkan oleh
+     sw.js "killer" (lihat build_sw). */
 });
 window.addEventListener("online", function(){ muatJadwal(); muatSiswa(); pasangListenerBulan(); });
 window.addEventListener("offline", function(){});
