@@ -317,6 +317,9 @@ function pad(n){ return (n<10?"0":"")+n; }
 function keyOf(d){ return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()); }
 function parseKey(k){ var p=k.split("-"); return new Date(+p[0], +p[1]-1, +p[2]); }
 function isSchoolDay(d){ var g=d.getDay(); return g>=1 && g<=5; }
+/* Jumat: pulang 11.00, sebelum sholat Dhuhur — tidak ada sholat di sekolah
+   pada hari Jumat. getDay() === 5 (1=Senin .. 5=Jumat). */
+function hariJumat(dateKey){ return parseKey(dateKey).getDay() === 5; }
 function fmtTgl(d){ return d.toLocaleDateString("id-ID",{weekday:"long", day:"numeric", month:"long", year:"numeric"}); }
 function fmtTglShort(d){ return d.toLocaleDateString("id-ID",{weekday:"short", day:"numeric", month:"short"}); }
 function nowTime(){ var n=new Date(); return pad(n.getHours())+":"+pad(n.getMinutes()); }
@@ -721,6 +724,7 @@ function isiPilihanBulan(){
 
 /* Status sholat satu siswa pada satu tanggal:
    "sudah" | "berhalangan" | "belum" (hadir, belum tercatat sholat/berhalangan, waktu pulang belum tiba)
+   | "jumat" (Jumat — tidak ada sholat di sekolah; pulang 11.00, sebelum sholat Dhuhur)
    | "tidak" (hadir tapi tidak sholat — hanya setelah waktu pulang tiba) | "alpa" (tidak hadir di sekolah) | null (belum ada catatan / hari belum berjalan / libur)
    Aturan: untuk HARI INI, siswa yang sudah datang tetapi belum tercatat sholat dan belum dicatat berhalangan
    berstatus "belum" (Belum Sholat). Statusnya baru berubah otomatis menjadi "tidak" (Tidak Sholat)
@@ -738,6 +742,12 @@ function statusSholat(dateKey, nis){
     return adaDataTanggal(dateKey) ? "alpa" : null;
   }
   if (rec.alpa) return "alpa";
+  /* Jumat: pulang 11.00, sebelum sholat Dhuhur — tidak ada sholat di sekolah.
+     Status netral "jumat": bukan Tidak Sholat, apa pun catatannya (termasuk
+     catatan sholat dari aplikasi lama yang belum diperbarui). Dikecualikan:
+     siswa yang ditandai Sakit/Izin wali kelas tetap sakit/izin, dan Alpa
+     di atas tetap jalan — supaya Alpa Jumat tetap dihitung. */
+  if (hariJumat(dateKey) && !(rec.absen && !rec.masuk)) return "jumat";
   if (rec.sholat === "sudah") return "sudah";
   if (rec.sholat === "berhalangan") return "berhalangan";
   if (rec.absen && !rec.masuk) return rec.absen.jenis; /* "sakit" | "izin": tidak hadir dengan keterangan wali kelas */
@@ -755,6 +765,7 @@ function badgeSholat(dateKey, nis){
   if (st === "berhalangan") return '<span class="badge b-info">Berhalangan sholat'+(rec && rec.halanganJam ? " · pukul "+rec.halanganJam : "")+'</span>';
   if (st === "belum") return '<span class="badge b-none">Belum sholat</span>';
   if (st === "tidak") return '<span class="badge b-bad">Tidak sholat</span>';
+  if (st === "jumat") return '<span class="badge b-none">—</span>';
   if (st === "sakit") return '<span class="badge b-warn">Sakit — tidak hadir</span>';
   if (st === "izin") return '<span class="badge b-info">Izin — tidak hadir</span>';
   if (st === "alpa") return '<span class="badge b-none">Tidak hadir</span>';
@@ -953,6 +964,7 @@ function barisRiwayat(dateKey, nis){
     : ss === "sakit" ? "Sakit"
     : ss === "izin" ? "Izin"
     : ss === "alpa" ? "Tidak hadir"
+    : ss === "jumat" ? "—"
     : "Belum Sholat";
   return {tgl: fmtTglShort(d), masuk: rec && rec.masuk ? rec.masuk : "—",
           pulang: rec && rec.pulang ? rec.pulang : "—", status: status,
@@ -999,6 +1011,10 @@ function renderOrtu(s){
   } else if (ssToday === "tidak"){
     boxSholat = '<div class="big-status none"><div class="cap">SHOLAT DHUHUR — HARI INI</div>' +
       '<div class="val">Tidak sholat</div><div>Sudah sampai waktunya pulang, tetapi anak tidak tercatat sholat dhuhur dan tidak berhalangan.</div></div>';
+  } else if (ssToday === "jumat"){
+    /* Jumat: tidak ada sholat di sekolah — netral, bukan Belum/Tidak Sholat. */
+    boxSholat = '<div class="big-status"><div class="cap">SHOLAT DHUHUR — HARI INI</div>' +
+      '<div class="val">—</div><div>Hari Jumat tidak ada sholat di sekolah — siswa pulang pukul 11.00, sebelum sholat Dhuhur.</div></div>';
   } else if (ssToday === "sakit" || ssToday === "izin"){
     boxSholat = '<div class="big-status"><div class="cap">SHOLAT DHUHUR — HARI INI</div>' +
       '<div class="val">Tidak hadir di sekolah ('+labelAbsen(rec.absen)+')</div><div>Tidak ada catatan sholat karena anak '+labelAbsen(rec.absen).toLowerCase()+' — '+escHtml(rec.absen.keterangan)+' (ditandai wali kelas).</div></div>';
@@ -1007,7 +1023,10 @@ function renderOrtu(s){
       '<div class="val">Tidak hadir di sekolah</div><div>Tidak ada catatan sholat karena anak tidak hadir.</div></div>';
   } else {
     var jpOrtu = jamPulangHariIni();
-    boxSholat = jpOrtu
+    /* Jumat tanpa catatan (belum datang): netral juga — tidak ada sholat di sekolah. */
+    boxSholat = hariJumat(todayKey) ? '<div class="big-status"><div class="cap">SHOLAT DHUHUR — HARI INI</div>' +
+      '<div class="val">—</div><div>Hari Jumat tidak ada sholat di sekolah — siswa pulang pukul 11.00, sebelum sholat Dhuhur.</div></div>'
+      : jpOrtu
       ? '<div class="big-status"><div class="cap">SHOLAT DHUHUR — HARI INI</div>' +
         '<div class="val">Belum sholat</div><div>Sholat dhuhur tercatat setelah QR anak dipindai saat keluar masjid; bila berhalangan, kartu anak dicatat guru piket yang berkeliling sebagai Berhalangan. Status baru menjadi Tidak Sholat bila sampai waktunya pulang (pukul '+jpOrtu+' WIB) tetap belum ada catatan.</div></div>'
       : '<div class="big-status"><div class="cap">SHOLAT DHUHUR — HARI INI</div>' +
